@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>20:00 · Regla 20-20-20</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Icona SVG significativa de la regla 20-20-20 integrada com a favicon -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232d7a3e'/%3E%3Cpath d='M10 32c5.5-10 13.5-15 22-15s16.5 5 22 15c-5.5 10-13.5 15-22 15S15.5 42 10 32Z' fill='none' stroke='%23ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='32' r='6.5' fill='%23ffffff'/%3E%3C/svg%3E">
+
+    <style>
+        /* Paleta verda per a concentració i groc pàlid per a mirar a fora, amb contrast nítid */
+        :root {
+            --bg-focus: #4ea85c;      /* Verd gespa fresc per a la concentració */
+            --bg-lookaway: #f6e79c;   /* Groc pàlid suau per a mirar lluny */
+            --surface: #ffffff;
+            --surface-soft: #f5fbf7;
+            --text-main: #12291b;
+            --text-muted: #466150;
+            --border-subtle: #d5e6db;
+            --accent: #2d7a3e;
+            --accent-hover: #215e2f;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-focus);
+            color: var(--text-main);
+            transition: background-color 0.65s ease;
+            min-height: 100vh;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        body.mode-focus {
+            background-color: var(--bg-focus);
+        }
+
+        body.mode-lookaway {
+            background-color: var(--bg-lookaway);
+        }
+
+        .clean-card {
+            background-color: var(--surface);
+            border: 1px solid var(--border-subtle);
+            box-shadow: 0 18px 40px -18px rgba(15, 42, 24, 0.28);
+        }
+
+        .info-card {
+            background-color: var(--surface);
+            border: 1px solid var(--border-subtle);
+            box-shadow: 0 10px 25px -15px rgba(15, 42, 24, 0.18);
+        }
+
+        .timer-digits {
+            font-variant-numeric: tabular-nums;
+            letter-spacing: -0.04em;
+        }
+
+        .modal-backdrop {
+            background-color: rgba(15, 42, 24, 0.55);
+            backdrop-filter: blur(4px);
+        }
+    </style>
+</head>
+<body class="mode-focus antialiased selection:bg-emerald-200 selection:text-emerald-950">
+
+    <!-- Espai superior per equilibrar el centrat del temporitzador -->
+    <div class="pt-4 sm:pt-7"></div>
+
+    <!-- Focus principal: temporitzador i botons -->
+    <main class="w-full max-w-xl mx-auto px-4 sm:px-6 space-y-5">
+        <section class="clean-card rounded-3xl p-6 sm:p-10 text-center space-y-7">
+
+            <!-- Indicador de fase amb icona SVG significativa -->
+            <div class="flex flex-col items-center gap-3">
+                <div id="modeBadge" class="inline-flex items-center gap-2.5 px-4 py-2 rounded-full text-sm font-bold tracking-wide bg-[#2d7a3e] text-white shadow-sm transition-colors duration-500">
+                    <!-- Icona Concentració: Ull atent -->
+                    <svg id="iconFocus" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/>
+                        <circle cx="12" cy="12" r="3"/>
+                    </svg>
+                    <!-- Icona Mirar lluny: Ull en descans -->
+                    <svg id="iconLookAway" class="w-4 h-4 shrink-0 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-6.4 0-10-8-10-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c6.4 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                        <line x1="2" y1="2" x2="22" y2="22"/>
+                    </svg>
+                    <span id="modeLabel">Concentració</span>
+                </div>
+                <p id="modeInstruction" class="max-w-md text-sm text-[#466150] leading-relaxed">
+                    Temps de feina o lectura davant la pantalla. En acabar, canviarà el color i sonarà l’avís per mirar lluny.
+                </p>
+            </div>
+
+            <!-- Compte enrere principal (MM:SS) dins d'una circumferència que creix en sentit horari -->
+            <div class="py-1 flex flex-col items-center">
+                <div class="relative w-56 h-56 sm:w-64 sm:h-64 flex items-center justify-center">
+                    <svg class="w-full h-full -rotate-90" viewBox="0 0 220 220" aria-hidden="true">
+                        <!-- Circumferència base de fons -->
+                        <circle cx="110" cy="110" r="96" fill="none" stroke="#e6f0e9" stroke-width="10" />
+                        <!-- Circumferència de progrés que va creixent de 0% a 100% -->
+                        <circle id="progressRing" cx="110" cy="110" r="96" fill="none" stroke="#2d7a3e" stroke-width="10" stroke-linecap="round"
+                            stroke-dasharray="603.1858" stroke-dashoffset="603.1858" style="transition: stroke-dashoffset 0.25s linear, stroke 0.4s ease;" />
+                    </svg>
+
+                    <div class="absolute inset-0 flex flex-col items-center justify-center px-4 text-center">
+                        <div id="timerDisplay" class="timer-digits text-5xl sm:text-6xl font-extrabold text-[#12291b] select-none">
+                            20:00
+                        </div>
+                    </div>
+                </div>
+
+                <div id="statusSubtext" class="mt-3 text-xs sm:text-sm font-semibold uppercase tracking-widest text-[#466150]">
+                    A punt per començar · 20m / 20s
+                </div>
+            </div>
+
+            <!-- Botons: Iniciar/Pausar, Reiniciar i Configuració -->
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
+                <button id="toggleBtn" type="button" onclick="toggleTimer()" class="w-full sm:w-auto min-w-[160px] px-6 py-3.5 rounded-2xl bg-[#2d7a3e] hover:bg-[#215e2f] active:scale-[0.99] text-white font-bold text-base shadow-sm transition cursor-pointer flex items-center justify-center gap-2.5">
+                    <svg id="iconPlay" class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <polygon points="6 4 20 12 6 20 6 4"/>
+                    </svg>
+                    <svg id="iconPause" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <rect x="6" y="4" width="4" height="16" rx="1"/>
+                        <rect x="14" y="4" width="4" height="16" rx="1"/>
+                    </svg>
+                    <span id="toggleBtnText">Iniciar</span>
+                </button>
+
+                <button id="resetBtn" type="button" onclick="resetTimer()" class="w-full sm:w-auto px-5 py-3.5 rounded-2xl bg-[#f5fbf7] hover:bg-[#e8f3eb] text-[#12291b] border border-[#cde0d4] font-semibold text-sm sm:text-base transition cursor-pointer flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4 text-[#2d7a3e]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                        <path d="M3 3v5h5"/>
+                    </svg>
+                    <span>Reiniciar</span>
+                </button>
+
+                <button id="openSettingsBtn" type="button" onclick="openSettingsModal()" class="w-full sm:w-auto px-5 py-3.5 rounded-2xl bg-[#f5fbf7] hover:bg-[#e8f3eb] text-[#12291b] border border-[#cde0d4] font-semibold text-sm sm:text-base transition cursor-pointer flex items-center justify-center gap-2" aria-label="Obrir configuració">
+                    <svg class="w-4 h-4 text-[#2d7a3e]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="3"/>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0-.33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+                    </svg>
+                    <span>Configuració</span>
+                </button>
+            </div>
+
+        </section>
+
+        <!-- Explicació a sota: què és i en què consisteix la regla 20-20-20 -->
+        <section class="info-card rounded-2xl px-6 py-4 text-sm text-[#466150] leading-relaxed">
+            <p>
+                <strong class="font-bold text-[#12291b]">Què és la regla 20-20-20:</strong> És una pauta d’higiene visual pensada per reduir la fatiga ocular provocada per l’ús continuat de pantalles. Consisteix a apartar la vista de la pantalla cada <strong class="text-[#12291b]">20 minuts</strong> per mirar un punt situat a uns <strong class="text-[#12291b]">20 peus</strong> (aproximadament <strong class="text-[#12291b]">6 metres</strong>) de distància durant <strong class="text-[#12291b]">20 segons</strong>, ajudant a relaxar la musculatura encarregada de l’enfocament.
+            </p>
+        </section>
+    </main>
+
+    <!-- Pop-up (Modal) de Configuració -->
+    <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop" onclick="handleBackdropClick(event)" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+        <div class="clean-card w-full max-w-md rounded-3xl p-6 sm:p-7 space-y-5" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between border-b border-[#e6f0e9] pb-3.5">
+                <h2 id="settingsModalTitle" class="text-lg font-extrabold text-[#12291b]">Configuració</h2>
+                <button type="button" onclick="closeSettingsModal()" class="p-2 rounded-xl text-[#466150] hover:bg-[#f5fbf7] hover:text-[#12291b] transition cursor-pointer" aria-label="Tancar configuració">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"/>
+                        <line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label for="focusMinutesInput" class="block text-sm font-semibold text-[#12291b] mb-1">
+                        Durada de concentració (minuts)
+                    </label>
+                    <input id="focusMinutesInput" type="number" min="1" max="180" step="1" value="20"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-[#cde0d4] bg-[#f5fbf7] text-[#12291b] font-semibold text-base focus:outline-none focus:ring-2 focus:ring-[#2d7a3e]/30 focus:border-[#2d7a3e]">
+                    <p class="text-xs text-[#466150] mt-1">Per defecte: 20 minuts (entre 1 i 180 minuts).</p>
+                </div>
+
+                <div>
+                    <label for="lookAwaySecondsInput" class="block text-sm font-semibold text-[#12291b] mb-1">
+                        Durada per mirar lluny (segons)
+                    </label>
+                    <input id="lookAwaySecondsInput" type="number" min="5" max="300" step="1" value="20"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-[#cde0d4] bg-[#f5fbf7] text-[#12291b] font-semibold text-base focus:outline-none focus:ring-2 focus:ring-[#2d7a3e]/30 focus:border-[#2d7a3e]">
+                    <p class="text-xs text-[#466150] mt-1">Per defecte: 20 segons (entre 5 i 300 segons).</p>
+                </div>
+            </div>
+
+            <!-- Prova dels dos sons diferenciats -->
+            <div class="pt-3 border-t border-[#e6f0e9] space-y-2.5">
+                <span class="block text-xs font-bold uppercase tracking-wider text-[#466150]">
+                    Avisos sonors (sense permisos)
+                </span>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="focusSoundSelect" class="block text-xs font-semibold text-[#12291b] mb-1">
+                            So Concentració
+                        </label>
+                        <select id="focusSoundSelect" onchange="handleSoundStyleChange()"
+                            class="w-full px-3 py-2 rounded-xl border border-[#cde0d4] bg-[#f5fbf7] text-[#12291b] font-semibold text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#2d7a3e]/30 focus:border-[#2d7a3e]">
+                            <option value="marimba" selected>Toc de fusta nítid (per defecte)</option>
+                            <option value="chime">Campana harmònica</option>
+                            <option value="soft">Suau i clar</option>
+                            <option value="pulse">Doble pols rítmic</option>
+                            <option value="dawn">Acord ascendent suau</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="lookAwaySoundSelect" class="block text-xs font-semibold text-[#12291b] mb-1">
+                            So Mirar lluny
+                        </label>
+                        <select id="lookAwaySoundSelect" onchange="handleSoundStyleChange()"
+                            class="w-full px-3 py-2 rounded-xl border border-[#cde0d4] bg-[#f5fbf7] text-[#12291b] font-semibold text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#2d7a3e]/30 focus:border-[#2d7a3e]">
+                            <option value="warm" selected>Càlid i pausat (per defecte)</option>
+                            <option value="gong">Gong suau greu</option>
+                            <option value="tide">Ona breu descendent</option>
+                            <option value="breeze">Doble pausa tranquil·la</option>
+                            <option value="chimeLow">Campana mitjana-baixa</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
+                    <button type="button" onclick="playFocusSound(true)" class="px-3.5 py-2.5 rounded-xl bg-[#f5fbf7] hover:bg-[#e6f3ea] text-[#12291b] border border-[#cde0d4] font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2 cursor-pointer">
+                        <svg class="w-4 h-4 text-[#2d7a3e]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                        </svg>
+                        <span>Provar Concentració</span>
+                    </button>
+
+                    <button type="button" onclick="playLookAwaySound(true)" class="px-3.5 py-2.5 rounded-xl bg-[#f5fbf7] hover:bg-[#e6f3ea] text-[#12291b] border border-[#cde0d4] font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2 cursor-pointer">
+                        <svg class="w-4 h-4 text-[#2d7a3e]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                        </svg>
+                        <span>Provar Mirar lluny</span>
+                    </button>
+                </div>
+                <p class="text-xs text-[#466150]">
+                    Els sons es generen directament al navegador sense necessitar cap permís ni desar res fora de la sessió actual.
+                </p>
+            </div>
+
+            <!-- Accions del modal -->
+            <div class="flex items-center justify-end gap-2.5 pt-2">
+                <button type="button" onclick="closeSettingsModal()" class="px-4 py-2.5 rounded-xl bg-[#f5fbf7] hover:bg-[#e8f3eb] text-[#12291b] border border-[#cde0d4] font-semibold text-sm transition cursor-pointer">
+                    Cancel·lar
+                </button>
+                <button type="button" onclick="saveSettings()" class="px-5 py-2.5 rounded-xl bg-[#2d7a3e] hover:bg-[#215e2f] text-white font-bold text-sm shadow-sm transition cursor-pointer">
+                    Desar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Peu de pàgina: primer nom i enllaç al bloc, i després "Regla 20-20-20" sense enllaç -->
+    <footer class="w-full max-w-xl mx-auto px-4 sm:px-6 pb-7 pt-3 text-center text-sm text-[#12291b]">
+        <a href="https://www.carlescosta.cat/" target="_blank" rel="noopener noreferrer" class="underline decoration-[#12291b]/45 underline-offset-4 hover:decoration-[#12291b] transition">Carles Costa i Muntadas</a>
+        <span class="mx-1.5 opacity-70">·</span>
+        <span class="font-bold">Regla 20-20-20</span>
+    </footer>
+
+    <script>
+        // Estat de la sessió en memòria (es manté mentre la web està oberta)
+        const sessionState = {
+            focusMinutes: 20,
+            lookAwaySeconds: 20,
+            focusSound: 'marimba',
+            lookAwaySound: 'warm',
+            soundMuted: false,
+            currentPhase: 'focus', // 'focus' | 'lookaway'
+            remainingSeconds: 20 * 60,
+            isRunning: false,
+            intervalId: null
+        };
+
+        const RING_RADIUS = 96;
+        const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
+        let audioCtx = null;
+
+        // Inicialitza i reprèn l'AudioContext sense necessitat de permisos especials del navegador
+        function unlockAudioContext() {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) return null;
+
+            if (!audioCtx) {
+                audioCtx = new AudioContextClass();
+            }
+
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume().catch((err) => {
+                    console.warn('No s’ha pogut reprendre l’AudioContext:', err);
+                });
+            }
+
+            return audioCtx;
+        }
+
+        // Helper intern per reproduir una seqüència d'ones subtil però nítida
+        function triggerToneSequence(ctx, steps) {
+            const now = ctx.currentTime;
+            steps.forEach((step) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = step.type || 'sine';
+                osc.frequency.setValueAtTime(step.freq, now + step.start);
+                if (step.glideTo) {
+                    osc.frequency.exponentialRampToValueAtTime(step.glideTo, now + step.start + step.dur);
+                }
+
+                gain.gain.setValueAtTime(0.0001, now + step.start);
+                gain.gain.exponentialRampToValueAtTime(step.vol, now + step.start + (step.attack || 0.025));
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + step.start + step.dur);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                osc.start(now + step.start);
+                osc.stop(now + step.start + step.dur + 0.03);
+            });
+        }
+
+        // Sincronitza els selectors de so de la modal amb l'estat actual de la sessió
+        function syncSoundSelectorsFromState() {
+            const focusSel = document.getElementById('focusSoundSelect');
+            const lookSel = document.getElementById('lookAwaySoundSelect');
+            if (focusSel) focusSel.value = sessionState.focusSound;
+            if (lookSel) lookSel.value = sessionState.lookAwaySound;
+        }
+
+        // Actualitza en calent l'estil de so escollit durant la sessió
+        function handleSoundStyleChange() {
+            const focusSel = document.getElementById('focusSoundSelect');
+            const lookSel = document.getElementById('lookAwaySoundSelect');
+            if (focusSel) sessionState.focusSound = focusSel.value;
+            if (lookSel) sessionState.lookAwaySound = lookSel.value;
+        }
+
+        // So de concentració: subtil però reconeixible en mode escolta
+        function playFocusSound(isPreview = false) {
+            if (!isPreview && sessionState.soundMuted) return;
+            try {
+                const ctx = unlockAudioContext();
+                if (!ctx) return;
+
+                const style = sessionState.focusSound;
+                let steps;
+
+                if (style === 'soft') {
+                    steps = isPreview
+                        ? [
+                            { freq: 523.25, start: 0.00, dur: 0.22, type: 'sine', vol: 0.14, attack: 0.03 },
+                            { freq: 659.25, start: 0.18, dur: 0.28, type: 'sine', vol: 0.14, attack: 0.03 }
+                          ]
+                        : [
+                            { freq: 523.25, start: 0.00, dur: 0.22, type: 'sine', vol: 0.14, attack: 0.03 },
+                            { freq: 659.25, start: 0.18, dur: 0.24, type: 'sine', vol: 0.14, attack: 0.03 },
+                            { freq: 783.99, start: 0.36, dur: 0.34, type: 'sine', vol: 0.15, attack: 0.03 }
+                          ];
+                } else if (style === 'pulse') {
+                    steps = isPreview
+                        ? [
+                            { freq: 659.25, start: 0.00, dur: 0.12, type: 'triangle', vol: 0.15, attack: 0.015 },
+                            { freq: 659.25, start: 0.16, dur: 0.12, type: 'triangle', vol: 0.15, attack: 0.015 },
+                            { freq: 880.00, start: 0.32, dur: 0.20, type: 'sine', vol: 0.16, attack: 0.02 }
+                          ]
+                        : [
+                            { freq: 659.25, start: 0.00, dur: 0.12, type: 'triangle', vol: 0.15, attack: 0.015 },
+                            { freq: 659.25, start: 0.16, dur: 0.12, type: 'triangle', vol: 0.15, attack: 0.015 },
+                            { freq: 880.00, start: 0.32, dur: 0.14, type: 'sine', vol: 0.16, attack: 0.02 },
+                            { freq: 1046.50, start: 0.48, dur: 0.24, type: 'sine', vol: 0.16, attack: 0.02 }
+                          ];
+                } else if (style === 'dawn') {
+                    steps = isPreview
+                        ? [
+                            { freq: 440.00, start: 0.00, dur: 0.20, type: 'sine', vol: 0.14, attack: 0.03 },
+                            { freq: 554.37, start: 0.16, dur: 0.20, type: 'sine', vol: 0.14, attack: 0.03 },
+                            { freq: 659.25, start: 0.32, dur: 0.30, type: 'sine', vol: 0.15, attack: 0.03 }
+                          ]
+                        : [
+                            { freq: 440.00, start: 0.00, dur: 0.18, type: 'sine', vol: 0.14, attack: 0.03 },
+                            { freq: 554.37, start: 0.15, dur: 0.18, type: 'sine', vol: 0.14, attack: 0.03 },
+                            { freq: 659.25, start: 0.30, dur: 0.20, type: 'sine', vol: 0.15, attack: 0.03 },
+                            { freq: 880.00, start: 0.46, dur: 0.34, type: 'sine', vol: 0.16, attack: 0.03 }
+                          ];
+                } else if (style === 'chime') {
+                    steps = isPreview
+                        ? [
+                            { freq: 440.00, glideTo: 349.23, start: 0.00, dur: 0.45, type: 'triangle', vol: 0.22, attack: 0.03 }
+                          ]
+                        : [
+                            { freq: 440.00, glideTo: 392.00, start: 0.00, dur: 0.36, type: 'triangle', vol: 0.22, attack: 0.03 },
+                            { freq: 349.23, glideTo: 293.66, start: 0.38, dur: 0.54, type: 'triangle', vol: 0.23, attack: 0.03 }
+                          ];
+                } else {
+                    // 'marimba' (per defecte): toc de fusta nítid
+                    steps = isPreview
+                        ? [
+                            { freq: 698.46, start: 0.00, dur: 0.14, type: 'triangle', vol: 0.18, attack: 0.01 },
+                            { freq: 932.33, start: 0.15, dur: 0.22, type: 'triangle', vol: 0.18, attack: 0.01 }
+                          ]
+                        : [
+                            { freq: 698.46, start: 0.00, dur: 0.14, type: 'triangle', vol: 0.18, attack: 0.01 },
+                            { freq: 880.00, start: 0.14, dur: 0.14, type: 'triangle', vol: 0.18, attack: 0.01 },
+                            { freq: 1046.50, start: 0.28, dur: 0.26, type: 'triangle', vol: 0.19, attack: 0.01 }
+                          ];
+                }
+
+                triggerToneSequence(ctx, steps);
+            } catch (err) {
+                console.warn('Error en reproduir el so de concentració:', err);
+            }
+        }
+
+        // So d'inici de mirar lluny: nítid i fàcil d'escoltar en mode escolta per tots els estils seleccionables
+        function playLookAwaySound(isPreview = false) {
+            if (!isPreview && sessionState.soundMuted) return;
+            try {
+                const ctx = unlockAudioContext();
+                if (!ctx) return;
+
+                const style = sessionState.lookAwaySound;
+                let steps;
+
+                if (style === 'gong') {
+                    steps = isPreview
+                        ? [
+                            { freq: 392.00, glideTo: 293.66, start: 0.00, dur: 0.45, type: 'triangle', vol: 0.22, attack: 0.025 }
+                          ]
+                        : [
+                            { freq: 392.00, glideTo: 329.63, start: 0.00, dur: 0.34, type: 'triangle', vol: 0.22, attack: 0.025 },
+                            { freq: 293.66, glideTo: 246.94, start: 0.36, dur: 0.48, type: 'triangle', vol: 0.23, attack: 0.025 }
+                          ];
+                } else if (style === 'tide') {
+                    steps = isPreview
+                        ? [
+                            { freq: 523.25, glideTo: 349.23, start: 0.00, dur: 0.38, type: 'triangle', vol: 0.21, attack: 0.025 }
+                          ]
+                        : [
+                            { freq: 523.25, glideTo: 392.00, start: 0.00, dur: 0.30, type: 'triangle', vol: 0.21, attack: 0.025 },
+                            { freq: 392.00, glideTo: 293.66, start: 0.32, dur: 0.42, type: 'triangle', vol: 0.21, attack: 0.025 }
+                          ];
+                } else if (style === 'breeze') {
+                    steps = isPreview
+                        ? [
+                            { freq: 392.00, start: 0.00, dur: 0.16, type: 'triangle', vol: 0.20, attack: 0.02 },
+                            { freq: 329.63, start: 0.24, dur: 0.24, type: 'triangle', vol: 0.20, attack: 0.02 }
+                          ]
+                        : [
+                            { freq: 392.00, start: 0.00, dur: 0.16, type: 'triangle', vol: 0.20, attack: 0.02 },
+                            { freq: 329.63, start: 0.24, dur: 0.26, type: 'triangle', vol: 0.20, attack: 0.02 }
+                          ];
+                } else if (style === 'chimeLow') {
+                    steps = isPreview
+                        ? [
+                            { freq: 349.23, start: 0.00, dur: 0.24, type: 'triangle', vol: 0.21, attack: 0.02 },
+                            { freq: 293.66, start: 0.20, dur: 0.34, type: 'triangle', vol: 0.21, attack: 0.02 }
+                          ]
+                        : [
+                            { freq: 349.23, start: 0.00, dur: 0.22, type: 'triangle', vol: 0.21, attack: 0.02 },
+                            { freq: 293.66, start: 0.18, dur: 0.24, type: 'triangle', vol: 0.21, attack: 0.02 },
+                            { freq: 261.63, start: 0.38, dur: 0.38, type: 'triangle', vol: 0.22, attack: 0.02 }
+                          ];
+                } else {
+                    // 'warm' (per defecte): càlid i pausat
+                    steps = isPreview
+                        ? [
+                            { freq: 440.00, start: 0.00, dur: 0.26, type: 'triangle', vol: 0.20, attack: 0.03 },
+                            { freq: 329.63, start: 0.22, dur: 0.34, type: 'triangle', vol: 0.20, attack: 0.03 }
+                          ]
+                        : [
+                            { freq: 440.00, start: 0.00, dur: 0.26, type: 'triangle', vol: 0.20, attack: 0.03 },
+                            { freq: 329.63, start: 0.22, dur: 0.36, type: 'triangle', vol: 0.21, attack: 0.03 }
+                          ];
+                }
+
+                triggerToneSequence(ctx, steps);
+            } catch (err) {
+                console.warn('Error en reproduir el so de mirar lluny:', err);
+            }
+        }
+
+        // Aplica el color de fons i la identitat visual de cada fase
+        function applyVisualTheme() {
+            const isFocus = sessionState.currentPhase === 'focus';
+            const body = document.body;
+            const modeBadge = document.getElementById('modeBadge');
+            const modeLabel = document.getElementById('modeLabel');
+            const modeInstruction = document.getElementById('modeInstruction');
+            const progressRing = document.getElementById('progressRing');
+            const iconFocus = document.getElementById('iconFocus');
+            const iconLookAway = document.getElementById('iconLookAway');
+
+            if (isFocus) {
+                body.classList.remove('mode-lookaway');
+                body.classList.add('mode-focus');
+
+                if (modeBadge) modeBadge.className = 'inline-flex items-center gap-2.5 px-4 py-2 rounded-full text-sm font-bold tracking-wide bg-[#2d7a3e] text-white shadow-sm transition-colors duration-500';
+                if (modeLabel) modeLabel.textContent = 'Concentració';
+                if (modeInstruction) modeInstruction.textContent = 'Temps de feina o lectura davant la pantalla. En acabar, canviarà el color i sonarà l’avís per mirar lluny.';
+                if (progressRing) progressRing.setAttribute('stroke', '#2d7a3e');
+                if (iconFocus) iconFocus.classList.remove('hidden');
+                if (iconLookAway) iconLookAway.classList.add('hidden');
+            } else {
+                body.classList.remove('mode-focus');
+                body.classList.add('mode-lookaway');
+
+                if (modeBadge) modeBadge.className = 'inline-flex items-center gap-2.5 px-4 py-2 rounded-full text-sm font-bold tracking-wide bg-[#12291b] text-white shadow-sm transition-colors duration-500';
+                if (modeLabel) modeLabel.textContent = 'Mirar lluny';
+                if (modeInstruction) modeInstruction.textContent = 'Aparta la vista de la pantalla i mira un punt llunyà (uns 6 metres) fins que torni el so de concentració.';
+                if (progressRing) progressRing.setAttribute('stroke', '#12291b');
+                if (iconFocus) iconFocus.classList.add('hidden');
+                if (iconLookAway) iconLookAway.classList.remove('hidden');
+            }
+        }
+
+        // Actualitza el compte enrere MM:SS, la circumferència creixent i els textos d'estat
+        function updateDisplay() {
+            const mins = Math.floor(sessionState.remainingSeconds / 60);
+            const secs = sessionState.remainingSeconds % 60;
+            const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+            document.getElementById('timerDisplay').textContent = formatted;
+
+            const totalPhaseSeconds = sessionState.currentPhase === 'focus'
+                ? sessionState.focusMinutes * 60
+                : sessionState.lookAwaySeconds;
+
+            // Percentatge transcorregut: la circumferència va creixent de 0 a 100% mentre el temporitzador baixa
+            const elapsedRatio = totalPhaseSeconds > 0
+                ? Math.max(0, Math.min(1, (totalPhaseSeconds - sessionState.remainingSeconds) / totalPhaseSeconds))
+                : 0;
+
+            const progressRing = document.getElementById('progressRing');
+            if (progressRing) {
+                progressRing.setAttribute('stroke-dasharray', RING_CIRCUMFERENCE.toFixed(4));
+                const dashOffset = RING_CIRCUMFERENCE * (1 - elapsedRatio);
+                progressRing.setAttribute('stroke-dashoffset', dashOffset.toFixed(4));
+            }
+
+            const toggleBtnText = document.getElementById('toggleBtnText');
+            const iconPlay = document.getElementById('iconPlay');
+            const iconPause = document.getElementById('iconPause');
+
+            if (sessionState.isRunning) {
+                toggleBtnText.textContent = 'Pausar';
+                iconPlay.classList.add('hidden');
+                iconPause.classList.remove('hidden');
+            } else {
+                toggleBtnText.textContent = 'Iniciar';
+                iconPlay.classList.remove('hidden');
+                iconPause.classList.add('hidden');
+            }
+
+            const phaseName = sessionState.currentPhase === 'focus' ? 'Concentració' : 'Mirar lluny';
+            const stateText = sessionState.isRunning ? 'En marxa' : 'En pausa';
+            document.getElementById('statusSubtext').textContent =
+                `${phaseName} · ${stateText} · ${sessionState.focusMinutes}m / ${sessionState.lookAwaySeconds}s`;
+
+            document.title = `${formatted} · ${phaseName} — Regla 20-20-20`;
+        }
+
+        // Avança un segon i gestiona el canvi automàtic entre concentració i mirar lluny
+        function tick() {
+            if (!sessionState.isRunning) return;
+
+            if (sessionState.remainingSeconds > 1) {
+                sessionState.remainingSeconds -= 1;
+                updateDisplay();
+                return;
+            }
+
+            // Canvi de fase en arribar a zero
+            if (sessionState.currentPhase === 'focus') {
+                sessionState.currentPhase = 'lookaway';
+                sessionState.remainingSeconds = sessionState.lookAwaySeconds;
+                applyVisualTheme();
+                updateDisplay();
+                playLookAwaySound(false);
+            } else {
+                sessionState.currentPhase = 'focus';
+                sessionState.remainingSeconds = sessionState.focusMinutes * 60;
+                applyVisualTheme();
+                updateDisplay();
+                playFocusSound(false);
+            }
+        }
+
+        // Inicia o posa en pausa el temporitzador
+        function toggleTimer() {
+            unlockAudioContext();
+
+            if (sessionState.isRunning) {
+                sessionState.isRunning = false;
+                if (sessionState.intervalId) {
+                    clearInterval(sessionState.intervalId);
+                    sessionState.intervalId = null;
+                }
+                updateDisplay();
+            } else {
+                sessionState.isRunning = true;
+                updateDisplay();
+                sessionState.intervalId = setInterval(tick, 1000);
+            }
+        }
+
+        // Reinicia el temporitzador a la fase de concentració configurada
+        function resetTimer() {
+            sessionState.isRunning = false;
+            if (sessionState.intervalId) {
+                clearInterval(sessionState.intervalId);
+                sessionState.intervalId = null;
+            }
+            sessionState.currentPhase = 'focus';
+            sessionState.remainingSeconds = sessionState.focusMinutes * 60;
+            applyVisualTheme();
+            updateDisplay();
+        }
+
+        // Obre el pop-up de configuració
+        function openSettingsModal() {
+            document.getElementById('focusMinutesInput').value = sessionState.focusMinutes;
+            document.getElementById('lookAwaySecondsInput').value = sessionState.lookAwaySeconds;
+            syncSoundSelectorsFromState();
+            const modal = document.getElementById('settingsModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        // Tanca el pop-up de configuració
+        function closeSettingsModal() {
+            const modal = document.getElementById('settingsModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // Desa els valors modificats en memòria per a la sessió actual
+        function saveSettings() {
+            const rawMinutes = parseInt(document.getElementById('focusMinutesInput').value, 10);
+            const rawSeconds = parseInt(document.getElementById('lookAwaySecondsInput').value, 10);
+
+            const validMinutes = Number.isFinite(rawMinutes) ? Math.min(180, Math.max(1, rawMinutes)) : 20;
+            const validSeconds = Number.isFinite(rawSeconds) ? Math.min(300, Math.max(5, rawSeconds)) : 20;
+
+            sessionState.focusMinutes = validMinutes;
+            sessionState.lookAwaySeconds = validSeconds;
+            handleSoundStyleChange();
+
+            sessionState.isRunning = false;
+            if (sessionState.intervalId) {
+                clearInterval(sessionState.intervalId);
+                sessionState.intervalId = null;
+            }
+            sessionState.currentPhase = 'focus';
+            sessionState.remainingSeconds = sessionState.focusMinutes * 60;
+
+            applyVisualTheme();
+            updateDisplay();
+            closeSettingsModal();
+        }
+
+        function handleBackdropClick(event) {
+            if (event.target && event.target.id === 'settingsModal') {
+                closeSettingsModal();
+            }
+        }
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                const modal = document.getElementById('settingsModal');
+                if (modal && !modal.classList.contains('hidden')) {
+                    closeSettingsModal();
+                }
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', function () {
+            syncSoundSelectorsFromState();
+            applyVisualTheme();
+            updateDisplay();
+        });
+    </script>
+</body>
+</html>
