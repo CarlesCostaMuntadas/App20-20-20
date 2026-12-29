@@ -282,6 +282,7 @@
             soundMuted: false,
             currentPhase: 'focus', // 'focus' | 'lookaway'
             remainingSeconds: 20 * 60,
+            phaseEndTime: null,
             isRunning: false,
             intervalId: null
         };
@@ -565,20 +566,28 @@
                 iconPause.classList.add('hidden');
             }
 
-            const phaseName = sessionState.currentPhase === 'focus' ? 'Concentració' : 'Mirar lluny';
-            const stateText = sessionState.isRunning ? 'En marxa' : 'En pausa';
-            document.getElementById('statusSubtext').textContent =
-                `${phaseName} · ${stateText} · ${sessionState.focusMinutes}m / ${sessionState.lookAwaySeconds}s`;
+            const statusSubtext = document.getElementById('statusSubtext');
+            if (statusSubtext) {
+                if (sessionState.isRunning) {
+                    statusSubtext.textContent = sessionState.currentPhase === 'focus'
+                        ? `En curs · Concentració (${sessionState.focusMinutes}m)`
+                        : `En curs · Mirar lluny (${sessionState.lookAwaySeconds}s)`;
+                } else {
+                    statusSubtext.textContent = `A punt per començar · ${sessionState.focusMinutes}m / ${sessionState.lookAwaySeconds}s`;
+                }
+            }
 
-            document.title = `${formatted} · ${phaseName} — Regla 20-20-20`;
+            document.title = `${formatted} · Regla 20-20-20`;
         }
 
-        // Avança un segon i gestiona el canvi automàtic entre concentració i mirar lluny
+        // Avança segons el rellotge real (Date.now()) i gestiona el canvi automàtic entre concentració i mirar lluny
         function tick() {
-            if (!sessionState.isRunning) return;
+            if (!sessionState.isRunning || !sessionState.phaseEndTime) return;
 
-            if (sessionState.remainingSeconds > 1) {
-                sessionState.remainingSeconds -= 1;
+            const remainingMs = sessionState.phaseEndTime - Date.now();
+
+            if (remainingMs > 0) {
+                sessionState.remainingSeconds = Math.ceil(remainingMs / 1000);
                 updateDisplay();
                 return;
             }
@@ -587,12 +596,14 @@
             if (sessionState.currentPhase === 'focus') {
                 sessionState.currentPhase = 'lookaway';
                 sessionState.remainingSeconds = sessionState.lookAwaySeconds;
+                sessionState.phaseEndTime = Date.now() + sessionState.lookAwaySeconds * 1000;
                 applyVisualTheme();
                 updateDisplay();
                 playLookAwaySound(false);
             } else {
                 sessionState.currentPhase = 'focus';
                 sessionState.remainingSeconds = sessionState.focusMinutes * 60;
+                sessionState.phaseEndTime = Date.now() + sessionState.focusMinutes * 60 * 1000;
                 applyVisualTheme();
                 updateDisplay();
                 playFocusSound(false);
@@ -604,7 +615,11 @@
             unlockAudioContext();
 
             if (sessionState.isRunning) {
+                if (sessionState.phaseEndTime) {
+                    sessionState.remainingSeconds = Math.max(0, Math.ceil((sessionState.phaseEndTime - Date.now()) / 1000));
+                }
                 sessionState.isRunning = false;
+                sessionState.phaseEndTime = null;
                 if (sessionState.intervalId) {
                     clearInterval(sessionState.intervalId);
                     sessionState.intervalId = null;
@@ -612,14 +627,16 @@
                 updateDisplay();
             } else {
                 sessionState.isRunning = true;
+                sessionState.phaseEndTime = Date.now() + sessionState.remainingSeconds * 1000;
                 updateDisplay();
-                sessionState.intervalId = setInterval(tick, 1000);
+                sessionState.intervalId = setInterval(tick, 250);
             }
         }
 
         // Reinicia el temporitzador a la fase de concentració configurada
         function resetTimer() {
             sessionState.isRunning = false;
+            sessionState.phaseEndTime = null;
             if (sessionState.intervalId) {
                 clearInterval(sessionState.intervalId);
                 sessionState.intervalId = null;
@@ -660,6 +677,7 @@
             handleSoundStyleChange();
 
             sessionState.isRunning = false;
+            sessionState.phaseEndTime = null;
             if (sessionState.intervalId) {
                 clearInterval(sessionState.intervalId);
                 sessionState.intervalId = null;
@@ -684,6 +702,12 @@
                 if (modal && !modal.classList.contains('hidden')) {
                     closeSettingsModal();
                 }
+            }
+        });
+
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden && sessionState.isRunning) {
+                tick();
             }
         });
 
