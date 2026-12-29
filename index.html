@@ -343,6 +343,66 @@
         const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
         let audioCtx = null;
+        let keepAliveSource = null;
+        let keepAliveGain = null;
+        let releaseWakeLock = null;
+
+        // Manté la pestanya activa (evita Memory Saver / Tab Discarding) mitjançant àudio silenciós en bucle
+        function startKeepAliveAudio() {
+            try {
+                const ctx = unlockAudioContext();
+                if (!ctx || keepAliveSource) return;
+
+                // Buffer silenciós d'1 segon en bucle (no se sent absolutament res)
+                const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+                const source = ctx.createBufferSource();
+                source.buffer = buffer;
+                source.loop = true;
+
+                const gain = ctx.createGain();
+                gain.gain.value = 0.00001; // Pràcticament zero però suficient perquè el navegador detecti àudio actiu
+
+                source.connect(gain);
+                gain.connect(ctx.destination);
+                source.start(0);
+
+                keepAliveSource = source;
+                keepAliveGain = gain;
+            } catch (err) {
+                console.warn('No s’ha pogut iniciar el keep-alive d’àudio:', err);
+            }
+
+            // Reforç addicional amb Web Locks API per indicar al navegador que la pestanya fa feina activa
+            if (navigator.locks && !releaseWakeLock) {
+                try {
+                    navigator.locks.request('regla-20-20-20-active', () => new Promise((resolve) => {
+                        releaseWakeLock = resolve;
+                    })).catch(() => {});
+                } catch (err) {
+                    console.warn('Web Locks no disponible:', err);
+                }
+            }
+        }
+
+        function stopKeepAliveAudio() {
+            if (keepAliveSource) {
+                try {
+                    keepAliveSource.stop();
+                    keepAliveSource.disconnect();
+                } catch (err) {}
+                keepAliveSource = null;
+            }
+            if (keepAliveGain) {
+                try {
+                    keepAliveGain.disconnect();
+                } catch (err) {}
+                keepAliveGain = null;
+            }
+            if (releaseWakeLock) {
+                releaseWakeLock();
+                releaseWakeLock = null;
+            }
+        }
 
         // Inicialitza i reprèn l'AudioContext sense necessitat de permisos especials del navegador
         function unlockAudioContext() {
@@ -673,10 +733,12 @@
                 sessionState.isRunning = false;
                 sessionState.phaseEndTime = null;
                 stopTimerLoop();
+                stopKeepAliveAudio();
                 updateDisplay();
             } else {
                 sessionState.isRunning = true;
                 sessionState.phaseEndTime = Date.now() + sessionState.remainingSeconds * 1000;
+                startKeepAliveAudio();
                 updateDisplay();
                 startTimerLoop();
             }
@@ -687,6 +749,7 @@
             sessionState.isRunning = false;
             sessionState.phaseEndTime = null;
             stopTimerLoop();
+            stopKeepAliveAudio();
             sessionState.currentPhase = 'focus';
             sessionState.remainingSeconds = sessionState.focusMinutes * 60;
             applyVisualTheme();
@@ -725,6 +788,7 @@
             sessionState.isRunning = false;
             sessionState.phaseEndTime = null;
             stopTimerLoop();
+            stopKeepAliveAudio();
             sessionState.currentPhase = 'focus';
             sessionState.remainingSeconds = sessionState.focusMinutes * 60;
 
