@@ -351,23 +351,29 @@
         function startKeepAliveAudio() {
             try {
                 const ctx = unlockAudioContext();
-                if (!ctx || keepAliveSource) return;
+                if (!ctx) return;
 
-                // Buffer silenciós d'1 segon en bucle (no se sent absolutament res)
-                const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-                const source = ctx.createBufferSource();
-                source.buffer = buffer;
-                source.loop = true;
+                if (ctx.state === 'suspended') {
+                    ctx.resume().catch(() => {});
+                }
 
-                const gain = ctx.createGain();
-                gain.gain.value = 0.00001; // Pràcticament zero però suficient perquè el navegador detecti àudio actiu
+                if (!keepAliveSource) {
+                    // Buffer silenciós d'1 segon en bucle per mantenir el motor d'àudio de la pestanya despert
+                    const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+                    const source = ctx.createBufferSource();
+                    source.buffer = buffer;
+                    source.loop = true;
 
-                source.connect(gain);
-                gain.connect(ctx.destination);
-                source.start(0);
+                    const gain = ctx.createGain();
+                    gain.gain.setValueAtTime(0.001, ctx.currentTime);
 
-                keepAliveSource = source;
-                keepAliveGain = gain;
+                    source.connect(gain);
+                    gain.connect(ctx.destination);
+                    source.start(0);
+
+                    keepAliveSource = source;
+                    keepAliveGain = gain;
+                }
             } catch (err) {
                 console.warn('No s’ha pogut iniciar el keep-alive d’àudio:', err);
             }
@@ -375,7 +381,7 @@
             // Reforç addicional amb Web Locks API per indicar al navegador que la pestanya fa feina activa
             if (navigator.locks && !releaseWakeLock) {
                 try {
-                    navigator.locks.request('regla-20-20-20-active', () => new Promise((resolve) => {
+                    navigator.locks.request('regla-20-20-20-active', { mode: 'exclusive' }, () => new Promise((resolve) => {
                         releaseWakeLock = resolve;
                     })).catch(() => {});
                 } catch (err) {
@@ -696,6 +702,11 @@
         function tick() {
             if (!sessionState.isRunning || !sessionState.phaseEndTime) return;
 
+            // Assegura que el keep-alive d'àudio i el lock es mantenen actius mentre corre el temporitzador
+            if (sessionState.isRunning && (!keepAliveSource || (audioCtx && audioCtx.state === 'suspended'))) {
+                startKeepAliveAudio();
+            }
+
             const remainingMs = sessionState.phaseEndTime - Date.now();
 
             if (remainingMs > 0) {
@@ -814,6 +825,7 @@
 
         document.addEventListener('visibilitychange', function () {
             if (!document.hidden && sessionState.isRunning) {
+                startKeepAliveAudio();
                 tick();
             }
         });
